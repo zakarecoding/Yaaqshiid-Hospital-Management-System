@@ -65,7 +65,7 @@ Add the full names of all group members below:
 ## Course Information
 
 - **Course:** Web Application Development - PHP & MySQL
-- **Class:** CA23s
+- **Class:** CA236
 - **University:** Jamhuriya University of Science & Technology
 - **Faculty:** Computer Science & IT
 
