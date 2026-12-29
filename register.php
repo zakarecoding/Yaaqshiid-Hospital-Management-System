@@ -1,6 +1,49 @@
-
 <?php
+session_start();
 require_once "connection.php";
+
+// Waa in qofku soo galay (login)
+if (!isset($_SESSION["user_id"])) {
+    header("Location: login.php");
+    exit();
+}
+
+// Session timeout: 5 daqiiqo
+if (
+    isset($_SESSION["last_activity"]) &&
+    (time() - $_SESSION["last_activity"] > 300)
+) {
+    session_unset();
+    session_destroy();
+    header("Location: login.php?timeout=1");
+    exit();
+}
+$_SESSION["last_activity"] = time();
+
+// Admin keliya (waxaa laga hubinayaa database-ka)
+$current_id = (int)$_SESSION["user_id"];
+$admin_check = mysqli_prepare(
+    $conn,
+    "SELECT user_type, user_status FROM users WHERE id = ?"
+);
+mysqli_stmt_bind_param($admin_check, "i", $current_id);
+mysqli_stmt_execute($admin_check);
+$current_user = mysqli_fetch_assoc(mysqli_stmt_get_result($admin_check));
+mysqli_stmt_close($admin_check);
+
+if (
+    !$current_user ||
+    $current_user["user_type"] !== "Admin" ||
+    $current_user["user_status"] !== "Active"
+) {
+    http_response_code(403);
+    die("Access Denied! Admin keliya ayaa account abuuri kara.");
+}
+
+// CSRF token
+if (empty($_SESSION["csrf_token"])) {
+    $_SESSION["csrf_token"] = bin2hex(random_bytes(32));
+}
 
 $errors = [];
 
@@ -14,6 +57,12 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $phone = trim($_POST["phone"] ?? "");
     $email = trim($_POST["email"] ?? "");
     $address = trim($_POST["address"] ?? "");
+
+    if (
+        !hash_equals($_SESSION["csrf_token"], (string)($_POST["csrf_token"] ?? ""))
+    ) {
+        $errors[] = "Invalid request. Please try again.";
+    }
 
     // Validate required fields
     if (
@@ -179,7 +228,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
             mysqli_stmt_close($stmt);
 
-            header("Location: login.php?registered=success");
+            header("Location: users.php?added=1");
             exit();
 
         } else {
@@ -345,7 +394,7 @@ button:hover {
 
     <h2>Yaaqshiid Hospital Management System</h2>
 
-    <p class="subtitle">Create Your Account</p>
+    <p class="subtitle">Create a Staff Account</p>
 
     <?php if (!empty($errors)): ?>
 
@@ -362,6 +411,9 @@ button:hover {
     <?php endif; ?>
 
     <form method="POST" enctype="multipart/form-data">
+
+        <input type="hidden" name="csrf_token"
+               value="<?php echo htmlspecialchars($_SESSION["csrf_token"]); ?>">
 
         <div class="form-grid">
 
@@ -442,9 +494,7 @@ button:hover {
 
     <div class="login-link">
 
-        Already have an account?
-
-        <a href="login.php">Login Here</a>
+        <a href="users.php">&larr; Back to Manage Users</a>
 
     </div>
 
